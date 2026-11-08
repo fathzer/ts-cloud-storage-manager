@@ -171,7 +171,10 @@ export class SyncEngine {
 
     if (!this._pending && !this._parked) {
       try {
-        await this._adoptRemote(await this.provider.load());
+        // A metadata-only check spares the download when the local copy is current.
+        const upToDate = this._data !== null && this.readRev !== null
+          && await this.provider.getRemoteRevision() === this.readRev;
+        if (!upToDate) await this._adoptRemote(await this.provider.load());
       } catch (e) {
         // Offline or auth failure: keep whatever local state we have —
         // lastError lets the app tell "no remote file" from "load failed".

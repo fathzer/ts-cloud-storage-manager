@@ -141,6 +141,62 @@ describe("SyncEngine basics", () => {
     expect(p.remote!.data).toEqual(payload(["a", 2], ["b", 1]));
   });
 
+  it("parks on restart when a pending edit meets a conflicting cloud change", async () => {
+    const store = new MemoryStore();
+    const p = new FakeProvider();
+    const first = engine({ store }, p).e;
+    await first.init();
+    p.nextResult = "throw-network";
+    await first.save(payload(["a", 2], ["b", 1]));
+    p.remote = { data: payload(["a", 9], ["b", 1]), rev: "r2" };
+
+    const second = engine({ store }, p).e;
+    expect(await second.init()).toEqual(payload(["a", 2], ["b", 1]));
+    await until(() => second._parked !== null);
+    expect(second._parked!.conflicts).toEqual(["a"]);
+    expect(p.remote.data).toEqual(payload(["a", 9], ["b", 1]));
+  });
+
+  it("merges on restart when a pending edit meets a cloud change on another grain", async () => {
+    const store = new MemoryStore();
+    const p = new FakeProvider();
+    const first = engine({ store }, p).e;
+    await first.init();
+    p.nextResult = "throw-network";
+    await first.save(payload(["a", 2], ["b", 1]));
+    p.remote = { data: payload(["a", 1], ["b", 7]), rev: "r2" };
+
+    const second = engine({ store }, p).e;
+    await second.init();
+    await until(() => !second._pending);
+    expect(p.remote.data).toEqual(payload(["a", 2], ["b", 7]));
+  });
+
+  it("does not download the file on restart when the remote revision is unchanged", async () => {
+    const store = new MemoryStore();
+    const p = new FakeProvider();
+    await engine({ store }, p).e.init();
+
+    let loads = 0;
+    const load = p.load.bind(p);
+    p.load = () => { loads++; return load(); };
+
+    const second = engine({ store }, p).e;
+    expect(await second.init()).toEqual(payload(["a", 1], ["b", 1]));
+    expect(loads).toBe(0);
+  });
+
+  it("downloads the file on restart when the remote revision moved", async () => {
+    const store = new MemoryStore();
+    const p = new FakeProvider();
+    await engine({ store }, p).e.init();
+    p.remote = { data: payload(["a", 5], ["b", 1]), rev: "r2" };
+
+    const second = engine({ store }, p).e;
+    expect(await second.init()).toEqual(payload(["a", 5], ["b", 1]));
+    expect(second.readRev).toBe("r2");
+  });
+
   it("clears everything on reset", async () => {
     const { e } = engine();
     await e.init();

@@ -19,6 +19,11 @@ the background.
   the cloud refuses the write (see below).
 - Conflict **parking** on grains edited differently on both sides, and a
   per-grain resolution (`resolveConflict('local' | 'remote' | { id: choice })`).
+- Revision-first init — with a clean local copy, `init()` compares
+  `getRemoteRevision()` to the stored `readRev` and downloads the file only
+  when it moved (or when there is no local copy). A pending edit or a parked
+  conflict skips the check: the local state is kept and the usual push
+  reconciles it.
 - Eager pull — `getRemoteRevision()` on `online`, `visibilitychange` and a
   visible-tab interval (`pollIntervalMs`, 60 s default). Optional
   detect-only mode (`eagerPull: false`): the watchers flag `remoteChanged`

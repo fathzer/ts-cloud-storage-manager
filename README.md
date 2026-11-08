@@ -196,6 +196,11 @@ network returns (`online`, `visibilitychange`, visible-tab polling) —
 flag): adoption/merge waits for an explicit `pull()`, e.g. behind a
 "new version available" button.
 
+On a restart the engine restores its local copy first. With nothing pending
+it then asks the provider for the file's revision only (metadata, no
+content): the cloud file is downloaded just when it moved, or when no local
+copy exists yet. Offline, the local copy is kept as is.
+
 The reconciliation runs **inside `save()`** (and inside pulls when the
 cloud moved): a refused write → the cloud file is downloaded → each grain
 is decided from content hashes alone (edited here only → kept and pushed;
